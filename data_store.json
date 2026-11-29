@@ -188,7 +188,7 @@
             "alcohol": "飲まない"
         },
         "result": {
-            "work": "日勤 🌞(D) 8:30～17:15",
+            "work": "夜勤 🌟(N) 17:15～8:30",
             "target_time": 60,
             "other_time": 30,
             "ex_time": 0,
