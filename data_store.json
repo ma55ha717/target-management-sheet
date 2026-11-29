@@ -218,11 +218,11 @@
             "work": "日勤 🌞(D) 8:30～17:15",
             "plan_target": "過去問　B問題",
             "target_time": 60,
-            "plan_other": "英語　",
-            "other_time": 0,
-            "exercise_plan": "",
-            "ex_time": 0,
-            "ex_dist": 0.0,
+            "plan_other": "英語　duolingo",
+            "other_time": 30,
+            "exercise_plan": "ランニング",
+            "ex_time": 40,
+            "ex_dist": 5.0,
             "alcohol": "飲まない"
         }
     },
