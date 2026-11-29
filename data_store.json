@@ -188,12 +188,12 @@
             "alcohol": "飲まない"
         },
         "result": {
-            "work": "夜勤 🌟(N) 17:15～8:30",
+            "work": "明け 💤(ー) 次回勤務まで休み",
             "target_time": 60,
             "other_time": 30,
             "ex_time": 0,
             "ex_dist": 0.0,
-            "alcohol": "飲まなかった",
+            "alcohol": "飲んだ",
             "target_achieved": true,
             "other_achieved": true,
             "ex_time_achieved": false,
