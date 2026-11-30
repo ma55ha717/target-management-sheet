@@ -322,10 +322,17 @@ with tab_goal:
     for i, day_name in enumerate(week_days):
         cols[i].markdown(f"**{day_name}**")
 
+    # 月初（1日）の曜日（日曜始まり: 0=日, 1=月, ..., 6=土）
+    first_date = datetime.date(selected_year, selected_month, 1)
+    first_sun_idx = (first_date.weekday() + 1) % 7
+
+    # 1週目の1日より前の空白マスを埋める
+    for empty_idx in range(first_sun_idx):
+        cols[empty_idx].write("")
+
+    col_cursor = first_sun_idx
     for day in range(1, num_days + 1):
         date_obj = datetime.date(selected_year, selected_month, day)
-        w_idx = date_obj.weekday()
-        sun_start_idx = (w_idx + 1) % 7
 
         is_today = date_obj == datetime.date.today()
         is_selected = day == st.session_state.selected_day
@@ -359,7 +366,7 @@ with tab_goal:
             btn_label = f"{day}日{status_mark}"
             btn_type = "secondary"
 
-        if cols[sun_start_idx].button(
+        if cols[col_cursor].button(
             btn_label, key=f"goal_day_{day}", type=btn_type
         ):
             st.session_state.selected_day = day
@@ -367,6 +374,12 @@ with tab_goal:
             st.session_state.last_loaded_date = (selected_year, selected_month, day)
             update_form_values(selected_year, selected_month, day)
             st.rerun()
+
+        col_cursor += 1
+        # 土曜（6）まで置いたら次の週の新しい7列を作る
+        if col_cursor == 7 and day < num_days:
+            cols = st.columns(7)
+            col_cursor = 0
 
     st.caption("凡例：📝 予定あり ／ ✅ 結果入力済 ／ 🎯 目標期日 ／ ⭐ 今日")
     st.divider()
