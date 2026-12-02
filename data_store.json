@@ -264,12 +264,12 @@
         },
         "result": {
             "work": "日勤 🌞(D) 8:30～17:15",
-            "target_time": 0,
-            "other_time": 30,
+            "target_time": 60,
+            "other_time": 45,
             "ex_time": 30,
             "ex_dist": 4.0,
             "alcohol": "飲んだ",
-            "target_achieved": false,
+            "target_achieved": true,
             "other_achieved": true,
             "ex_time_achieved": false,
             "ex_dist_achieved": false
