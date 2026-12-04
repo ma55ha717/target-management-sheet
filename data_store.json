@@ -331,11 +331,11 @@
             "plan_target": "過去問",
             "target_time": 60,
             "plan_other": "英語",
-            "other_time": 0,
-            "exercise_plan": "",
-            "ex_time": 0,
+            "other_time": 30,
+            "exercise_plan": "筋トレ",
+            "ex_time": 30,
             "ex_dist": 0.0,
-            "alcohol": "飲まない"
+            "alcohol": "飲む"
         }
     },
     "meta": {
