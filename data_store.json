@@ -338,6 +338,19 @@
             "alcohol": "飲む"
         }
     },
+    "2026-12-5": {
+        "goal": {
+            "work": "休み 🙌(B)",
+            "plan_target": "過去問",
+            "target_time": 60,
+            "plan_other": "英語",
+            "other_time": 30,
+            "exercise_plan": "筋トレ",
+            "ex_time": 30,
+            "ex_dist": 0.0,
+            "alcohol": "飲む"
+        }
+    },
     "meta": {
         "target_title": "情報セキリュティーマネージャーの取得",
         "target_deadline": "2027-03-31"
