@@ -11,6 +11,14 @@ st.set_page_config(page_title="目標管理シート", layout="centered")
 
 st.title("🎯 目標管理シート")
 
+# --- 日本時間（JST）の取得 ---
+JST = datetime.timezone(datetime.timedelta(hours=9))
+
+
+def get_today_jst():
+    return datetime.datetime.now(JST).date()
+
+
 # --- 自動保存用のファイル名 ---
 DATA_FILE = "data_store.json"
 
@@ -141,7 +149,7 @@ def save_data_to_file():
 
 # --- セッションステートの初期化 ---
 if "selected_day" not in st.session_state:
-    st.session_state.selected_day = datetime.date.today().day
+    st.session_state.selected_day = get_today_jst().day
 
 if "data_store" not in st.session_state:
     st.session_state.data_store = load_data()
@@ -202,9 +210,10 @@ def update_form_values(y, m, d):
 
 # 初回起動時や日付変更時にフォーム値を同期
 if "last_loaded_date" not in st.session_state:
+    today_jst = get_today_jst()
     st.session_state.last_loaded_date = (
-        datetime.date.today().year,
-        datetime.date.today().month,
+        today_jst.year,
+        today_jst.month,
         st.session_state.selected_day,
     )
     update_form_values(
@@ -224,7 +233,7 @@ with st.sidebar:
         save_data_to_file()
         st.success("当面目標を保存しました！")
 
-    today_date = datetime.date.today()
+    today_date = get_today_jst()
     remaining_days = (target_deadline - today_date).days
     st.info(
         f"🏆 **{target_title}**\n\n期日: {target_deadline}\n(残り **{remaining_days}** 日)"
@@ -243,10 +252,10 @@ with st.sidebar:
         col_from, col_to = st.columns(2)
         with col_from:
             d_from = st.date_input(
-                "開始日", value=datetime.date.today().replace(day=1), key="bk_from"
+                "開始日", value=get_today_jst().replace(day=1), key="bk_from"
             )
         with col_to:
-            d_to = st.date_input("終了日", value=datetime.date.today(), key="bk_to")
+            d_to = st.date_input("終了日", value=get_today_jst(), key="bk_to")
 
         for (y, m, d), val in st.session_state.data_store.items():
             try:
@@ -308,7 +317,7 @@ with tab_goal:
         selected_month = st.selectbox(
             "月を選択",
             range(1, 13),
-            index=datetime.date.today().month - 1,
+            index=get_today_jst().month - 1,
             key="goal_month",
         )
 
@@ -331,10 +340,11 @@ with tab_goal:
         cols[empty_idx].write("")
 
     col_cursor = first_sun_idx
+    today_jst = get_today_jst()
     for day in range(1, num_days + 1):
         date_obj = datetime.date(selected_year, selected_month, day)
 
-        is_today = date_obj == datetime.date.today()
+        is_today = date_obj == today_jst
         is_selected = day == st.session_state.selected_day
         is_deadline = date_obj == target_deadline
 
@@ -472,7 +482,7 @@ with tab_result:
         res_month = st.selectbox(
             "月を選択",
             range(1, 13),
-            index=datetime.date.today().month - 1,
+            index=get_today_jst().month - 1,
             key="res_month",
         )
 
