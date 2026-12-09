@@ -450,6 +450,19 @@
             "ex_dist_achieved": true
         }
     },
+    "2026-12-9": {
+        "goal": {
+            "work": "夜勤 🌟(N) 17:15～8:30",
+            "plan_target": "過去問",
+            "target_time": 60,
+            "plan_other": "英語",
+            "other_time": 30,
+            "exercise_plan": "",
+            "ex_time": 0,
+            "ex_dist": 0.0,
+            "alcohol": "飲まない"
+        }
+    },
     "meta": {
         "target_title": "情報セキリュティーマネージャーの取得",
         "target_deadline": "2027-03-31"
