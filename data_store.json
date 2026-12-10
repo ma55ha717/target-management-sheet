@@ -486,6 +486,18 @@
             "ex_time": 60,
             "ex_dist": 8.0,
             "alcohol": "飲まない"
+        },
+        "result": {
+            "work": "明け 💤(ー) 次回勤務まで休み",
+            "target_time": 90,
+            "other_time": 30,
+            "ex_time": 20,
+            "ex_dist": 2.1,
+            "alcohol": "飲まなかった",
+            "target_achieved": false,
+            "other_achieved": true,
+            "ex_time_achieved": false,
+            "ex_dist_achieved": false
         }
     },
     "meta": {
