@@ -531,11 +531,11 @@
             "plan_target": "",
             "target_time": 0,
             "plan_other": "英語",
-            "other_time": 0,
+            "other_time": 30,
             "exercise_plan": "",
             "ex_time": 0,
             "ex_dist": 0.0,
-            "alcohol": "飲まない"
+            "alcohol": "飲む"
         }
     },
     "meta": {
