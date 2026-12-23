@@ -208,13 +208,6 @@ def update_form_values(y, m, d):
         "target_time", legacy_goal.get("target_time", 0)
     )
 
-    st.session_state["other_note"] = rec.get(
-        "other_note", legacy_goal.get("plan_other", "")
-    )
-    st.session_state["other_time"] = rec.get(
-        "other_time", legacy_goal.get("other_time", 0)
-    )
-
     st.session_state["english_note"] = rec.get("english_note", "")
     st.session_state["english_time"] = rec.get("english_time", 0)
 
@@ -419,12 +412,6 @@ with st.form(key="daily_log_form"):
         "実施時間 (分)", min_value=0, step=5, key="target_time"
     )
 
-    st.markdown("#### 📌 その他のやったこと")
-    other_note = st.text_input("内容", key="other_note")
-    other_time = st.number_input(
-        "実施時間 (分)", min_value=0, step=5, key="other_time"
-    )
-
     st.markdown("#### 📘 英語の勉強")
     english_note = st.text_input("勉強内容", key="english_note")
     english_time = st.number_input(
@@ -483,8 +470,6 @@ if submitted:
     log_payload = {
         "target_note": target_note,
         "target_time": int(target_time),
-        "other_note": other_note,
-        "other_time": int(other_time),
         "english_note": english_note,
         "english_time": int(english_time),
         "run_min": int(run_min),
@@ -516,7 +501,7 @@ if st.session_state.saved_msg:
 
 
 # ==========================================
-# 月間集計サマリー（合計回数・時間・距離・飲酒日数）
+# 月間集計サマリー（合計回数・時間・距離・飲酒日数・最新体重）
 # ==========================================
 month_records = []
 for (y, m, d), _val in st.session_state.data_store.items():
@@ -524,7 +509,6 @@ for (y, m, d), _val in st.session_state.data_store.items():
         month_records.append((datetime.date(y, m, d), get_day_record(y, m, d)))
 
 tot_target_min = sum(r.get("target_time", 0) for _, r in month_records)
-tot_other_min = sum(r.get("other_time", 0) for _, r in month_records)
 tot_english_min = sum(r.get("english_time", 0) for _, r in month_records)
 
 tot_run_min = sum(r.get("run_min", 0) for _, r in month_records)
@@ -559,23 +543,39 @@ tot_plank_count = sum(1 for _, r in month_records if r.get("plank_min", 0) > 0)
 
 alcohol_days = sum(1 for _, r in month_records if r.get("alcohol") == "飲んだ")
 
+# 全期間の中で最新の体重記録を取得
+all_weights = []
+for (y, m, d), _val in st.session_state.data_store.items():
+    if has_day_record(y, m, d):
+        w = get_day_record(y, m, d).get("weight_kg", 0.0)
+        if w > 0:
+            all_weights.append((datetime.date(y, m, d), w))
+all_weights.sort(key=lambda x: x[0])
+
+if all_weights:
+    latest_w_date, latest_w_val = all_weights[-1]
+    latest_weight_label = f"最新体重 ({latest_w_date.month}/{latest_w_date.day})"
+    latest_weight_value = f"{latest_w_val:.1f} kg"
+    latest_weight_delta = f"{latest_w_date.month}月{latest_w_date.day}日の体重"
+else:
+    latest_weight_label = "最新体重"
+    latest_weight_value = "未記録"
+    latest_weight_delta = None
+
 weights_in_month = [
     (d, r.get("weight_kg", 0.0))
     for d, r in sorted(month_records, key=lambda x: x[0])
     if r.get("weight_kg", 0.0) > 0
 ]
-latest_weight_text = (
-    f"{weights_in_month[-1][1]:.1f} kg" if weights_in_month else "未記録"
-)
 
 st.divider()
 st.markdown(f"### 🏆 {selected_year}年{selected_month}月度 集計サマリー")
 
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("当面目標", f"{tot_target_min / 60:.1f} 時間", f"合計 {tot_target_min} 分")
-m2.metric("その他", f"{tot_other_min / 60:.1f} 時間", f"合計 {tot_other_min} 分")
-m3.metric("英語", f"{tot_english_min / 60:.1f} 時間", f"合計 {tot_english_min} 分")
-m4.metric("飲酒日数", f"{alcohol_days} 日", f"最新体重: {latest_weight_text}")
+m2.metric("英語", f"{tot_english_min / 60:.1f} 時間", f"合計 {tot_english_min} 分")
+m3.metric(latest_weight_label, latest_weight_value, latest_weight_delta)
+m4.metric("飲酒日数", f"{alcohol_days} 日")
 
 st.markdown("#### 運動の合計回数・実績")
 e1, e2, e3, e4 = st.columns(4)
@@ -604,15 +604,16 @@ week_records = [
     and week_start <= datetime.date(y, m, d) <= today_jst
 ]
 
+
 def _sum_metrics(records):
     return {
         "目標(分)": sum(r.get("target_time", 0) for _, r in records),
-        "その他(分)": sum(r.get("other_time", 0) for _, r in records),
         "英語(分)": sum(r.get("english_time", 0) for _, r in records),
         "ラン(分)": sum(r.get("run_min", 0) for _, r in records),
         "ウォーク(分)": sum(r.get("walk_min", 0) for _, r in records),
         "プランク(分)": sum(r.get("plank_min", 0) for _, r in records),
     }
+
 
 def _sum_counts(records):
     return {
@@ -624,6 +625,7 @@ def _sum_counts(records):
         "アブ": sum(1 for _, r in records if r.get("ab_roller_reps", 0) > 0),
         "プランク": sum(1 for _, r in records if r.get("plank_min", 0) > 0),
     }
+
 
 week_mins = _sum_metrics(week_records)
 month_mins = _sum_metrics(month_records)
