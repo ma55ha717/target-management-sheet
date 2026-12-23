@@ -793,9 +793,9 @@
             "target_note": "過去問",
             "target_time": 60,
             "english_note": "duolingo",
-            "english_time": 0,
-            "run_min": 0,
-            "run_km": 0.0,
+            "english_time": 30,
+            "run_min": 38,
+            "run_km": 5.51,
             "walk_min": 0,
             "walk_km": 0.0,
             "pushup_reps": 0,
@@ -804,8 +804,8 @@
             "rope_sets": 0,
             "ab_roller_reps": 0,
             "plank_min": 0,
-            "weight_kg": 0.0,
-            "alcohol": "飲まなかった"
+            "weight_kg": 64.47,
+            "alcohol": "飲んだ"
         },
         "goal": {
             "work": "明け 💤(ー) 次回勤務まで休み",
