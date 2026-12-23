@@ -501,7 +501,7 @@ if st.session_state.saved_msg:
 
 
 # ==========================================
-# 月間集計サマリー（合計回数・時間・距離・飲酒日数・最新体重）
+# 月間集計サマリー（合計回数・時間・距離・飲酒回数・最新体重）
 # ==========================================
 month_records = []
 for (y, m, d), _val in st.session_state.data_store.items():
@@ -541,7 +541,7 @@ tot_ab_count = sum(1 for _, r in month_records if r.get("ab_roller_reps", 0) > 0
 tot_plank_min = sum(r.get("plank_min", 0) for _, r in month_records)
 tot_plank_count = sum(1 for _, r in month_records if r.get("plank_min", 0) > 0)
 
-alcohol_days = sum(1 for _, r in month_records if r.get("alcohol") == "飲んだ")
+alcohol_count = sum(1 for _, r in month_records if r.get("alcohol") == "飲んだ")
 
 # 全期間の中で最新の体重記録を取得
 all_weights = []
@@ -575,7 +575,7 @@ m1, m2, m3, m4 = st.columns(4)
 m1.metric("当面目標", f"{tot_target_min / 60:.1f} 時間", f"合計 {tot_target_min} 分")
 m2.metric("英語", f"{tot_english_min / 60:.1f} 時間", f"合計 {tot_english_min} 分")
 m3.metric(latest_weight_label, latest_weight_value, latest_weight_delta)
-m4.metric("飲酒日数", f"{alcohol_days} 日")
+m4.metric("飲酒回数", f"{alcohol_count} 回")
 
 st.markdown("#### 運動の合計回数・実績")
 e1, e2, e3, e4 = st.columns(4)
@@ -624,6 +624,7 @@ def _sum_counts(records):
         "縄飛び": sum(1 for _, r in records if r.get("rope_min", 0) > 0 or r.get("rope_sets", 0) > 0),
         "アブ": sum(1 for _, r in records if r.get("ab_roller_reps", 0) > 0),
         "プランク": sum(1 for _, r in records if r.get("plank_min", 0) > 0),
+        "飲酒": sum(1 for _, r in records if r.get("alcohol") == "飲んだ"),
     }
 
 
@@ -642,7 +643,7 @@ chart_cnts = {
     label: {"直近7日間(週間)": week_cnts[label], f"{selected_month}月(月間)": month_cnts[label]}
     for label in week_cnts
 }
-st.caption("運動の合計回数（日単位）の比較")
+st.caption("運動・飲酒の合計回数（日単位）の比較")
 st.bar_chart(chart_cnts)
 
 if weights_in_month:
