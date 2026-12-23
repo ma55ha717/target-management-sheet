@@ -789,6 +789,24 @@
         }
     },
     "2026-12-23": {
+        "log": {
+            "target_note": "過去問",
+            "target_time": 60,
+            "english_note": "duolingo",
+            "english_time": 0,
+            "run_min": 0,
+            "run_km": 0.0,
+            "walk_min": 0,
+            "walk_km": 0.0,
+            "pushup_reps": 0,
+            "situp_reps": 0,
+            "rope_min": 0,
+            "rope_sets": 0,
+            "ab_roller_reps": 0,
+            "plank_min": 0,
+            "weight_kg": 0.0,
+            "alcohol": "飲まなかった"
+        },
         "goal": {
             "work": "明け 💤(ー) 次回勤務まで休み",
             "plan_target": "過去問",
