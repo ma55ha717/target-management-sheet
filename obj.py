@@ -598,7 +598,7 @@ st.markdown("### 📊 週間 vs 月間 比較グラフ")
 
 week_start = today_jst - datetime.timedelta(days=6)
 week_records = [
-    (d, get_day_record(d.year, d.month, d.day))
+    (datetime.date(y, m, d), get_day_record(y, m, d))
     for (y, m, d), _val in st.session_state.data_store.items()
     if has_day_record(y, m, d)
     and week_start <= datetime.date(y, m, d) <= today_jst
