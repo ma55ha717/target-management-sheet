@@ -147,14 +147,34 @@ def save_data_to_file():
         st.error(f"自動保存に失敗しました: {e}")
 
 
+def get_day_record(y, m, d):
+    saved_data = st.session_state.data_store.get((y, m, d), {})
+    if "log" in saved_data and isinstance(saved_data["log"], dict):
+        return saved_data["log"]
+    if "result" in saved_data and isinstance(saved_data["result"], dict):
+        return saved_data["result"]
+    return {}
+
+
+def has_day_record(y, m, d):
+    saved_data = st.session_state.data_store.get((y, m, d), {})
+    return bool(saved_data.get("log") or saved_data.get("result"))
+
+
+def has_legacy_goal_only(y, m, d):
+    saved_data = st.session_state.data_store.get((y, m, d), {})
+    return (not has_day_record(y, m, d)) and bool(saved_data.get("goal"))
+
+
 # --- セッションステートの初期化 ---
+today_jst = get_today_jst()
+
 if "selected_day" not in st.session_state:
-    st.session_state.selected_day = get_today_jst().day
+    st.session_state.selected_day = today_jst.day
 
 if "data_store" not in st.session_state:
     st.session_state.data_store = load_data()
 
-# メタデータの初期化（当面目標の内容など）
 meta_data = load_meta()
 if "target_title" not in st.session_state:
     st.session_state["target_title"] = meta_data.get(
@@ -172,45 +192,48 @@ if "target_deadline" not in st.session_state:
     else:
         st.session_state["target_deadline"] = datetime.date(2026, 12, 31)
 
-if "goal_saved_msg" not in st.session_state:
-    st.session_state.goal_saved_msg = ""
-if "result_saved_msg" not in st.session_state:
-    st.session_state.result_saved_msg = ""
+if "saved_msg" not in st.session_state:
+    st.session_state.saved_msg = ""
 
 
 # --- 選択日付のデータをフォーム用キーに反映させる関数 ---
 def update_form_values(y, m, d):
-    saved_data = st.session_state.data_store.get((y, m, d), {})
-    g_data = saved_data.get("goal", {})
-    r_data = saved_data.get("result", {})
+    rec = get_day_record(y, m, d)
+    legacy_goal = st.session_state.data_store.get((y, m, d), {}).get("goal", {})
 
-    # 目標フォーム用
-    st.session_state["goal_work"] = g_data.get(
-        "work", "日勤 🌞(D) 8:30～17:15"
+    st.session_state["target_note"] = rec.get(
+        "target_note", legacy_goal.get("plan_target", "")
     )
-    st.session_state["plan_target"] = g_data.get("plan_target", "")
-    st.session_state["expected_time"] = g_data.get("target_time", 60)
-    st.session_state["plan_other"] = g_data.get("plan_other", "")
-    st.session_state["expected_time_other"] = g_data.get("other_time", 0)
-    st.session_state["exercise_plan"] = g_data.get("exercise_plan", "")
-    st.session_state["goal_ex_time"] = g_data.get("ex_time", 0)
-    st.session_state["goal_ex_dist"] = g_data.get("ex_dist", 0.0)
-    st.session_state["goal_alcohol"] = g_data.get("alcohol", "飲まない")
-
-    # 結果フォーム用
-    st.session_state["res_work"] = r_data.get(
-        "work", "日勤 🌞(D) 8:30～17:15"
+    st.session_state["target_time"] = rec.get(
+        "target_time", legacy_goal.get("target_time", 0)
     )
-    st.session_state["act_t_time"] = r_data.get("target_time", 0)
-    st.session_state["act_o_time"] = r_data.get("other_time", 0)
-    st.session_state["act_ex_time"] = r_data.get("ex_time", 0)
-    st.session_state["act_ex_dist"] = r_data.get("ex_dist", 0.0)
-    st.session_state["res_alcohol"] = r_data.get("alcohol", "飲まなかった")
+
+    st.session_state["other_note"] = rec.get(
+        "other_note", legacy_goal.get("plan_other", "")
+    )
+    st.session_state["other_time"] = rec.get(
+        "other_time", legacy_goal.get("other_time", 0)
+    )
+
+    st.session_state["english_note"] = rec.get("english_note", "")
+    st.session_state["english_time"] = rec.get("english_time", 0)
+
+    st.session_state["run_min"] = rec.get("run_min", 0)
+    st.session_state["run_km"] = rec.get("run_km", 0.0)
+    st.session_state["walk_min"] = rec.get("walk_min", 0)
+    st.session_state["walk_km"] = rec.get("walk_km", 0.0)
+    st.session_state["pushup_reps"] = rec.get("pushup_reps", 0)
+    st.session_state["situp_reps"] = rec.get("situp_reps", 0)
+    st.session_state["rope_min"] = rec.get("rope_min", 0)
+    st.session_state["rope_sets"] = rec.get("rope_sets", 0)
+    st.session_state["ab_roller_reps"] = rec.get("ab_roller_reps", 0)
+    st.session_state["plank_min"] = rec.get("plank_min", 0)
+
+    st.session_state["weight_kg"] = rec.get("weight_kg", 0.0)
+    st.session_state["alcohol"] = rec.get("alcohol", "飲まなかった")
 
 
-# 初回起動時や日付変更時にフォーム値を同期
 if "last_loaded_date" not in st.session_state:
-    today_jst = get_today_jst()
     st.session_state.last_loaded_date = (
         today_jst.year,
         today_jst.month,
@@ -223,7 +246,7 @@ if "last_loaded_date" not in st.session_state:
     )
 
 
-# 当面目標の設定 ＆ バックアップ（サイドバー）
+# --- サイドバー：当面目標（そのまま維持）＆ バックアップ ---
 with st.sidebar:
     st.header("📌 当面目標の設定")
     target_title = st.text_input("目標内容", key="target_title")
@@ -233,8 +256,7 @@ with st.sidebar:
         save_data_to_file()
         st.success("当面目標を保存しました！")
 
-    today_date = get_today_jst()
-    remaining_days = (target_deadline - today_date).days
+    remaining_days = (target_deadline - today_jst).days
     st.info(
         f"🏆 **{target_title}**\n\n期日: {target_deadline}\n(残り **{remaining_days}** 日)"
     )
@@ -252,10 +274,10 @@ with st.sidebar:
         col_from, col_to = st.columns(2)
         with col_from:
             d_from = st.date_input(
-                "開始日", value=get_today_jst().replace(day=1), key="bk_from"
+                "開始日", value=today_jst.replace(day=1), key="bk_from"
             )
         with col_to:
-            d_to = st.date_input("終了日", value=get_today_jst(), key="bk_to")
+            d_to = st.date_input("終了日", value=today_jst, key="bk_to")
 
         for (y, m, d), val in st.session_state.data_store.items():
             try:
@@ -297,361 +319,333 @@ with st.sidebar:
         except Exception as e:
             st.error(f"ファイルの読み込みに失敗しました: {e}")
 
-# --- タブでシートを分ける ---
-tab_goal, tab_result = st.tabs(
-    ["🎯 目標シート（予定・入力）", "📊 結果シート（実績・成果）"]
+
+# ==========================================
+# 月別カレンダー
+# ==========================================
+st.subheader("📅 月別カレンダー")
+
+year_options = list(range(2025, 2031))
+default_year_idx = (
+    year_options.index(today_jst.year) if today_jst.year in year_options else 1
 )
 
-# ==========================================
-# 1. 目標シート（カレンダー ＆ 予定入力）
-# ==========================================
-with tab_goal:
-    st.subheader("📅 月別カレンダー ＆ 予定入力")
-
-    col_y, col_m = st.columns(2)
-    with col_y:
-        selected_year = st.selectbox(
-            "年を選択", range(2025, 2031), index=1, key="goal_year"
-        )
-    with col_m:
-        selected_month = st.selectbox(
-            "月を選択",
-            range(1, 13),
-            index=get_today_jst().month - 1,
-            key="goal_month",
-        )
-
-    st.divider()
-
-    cal = calendar.monthrange(selected_year, selected_month)
-    num_days = cal[1]
-
-    cols = st.columns(7)
-    week_days = ["日", "月", "火", "水", "木", "金", "土"]
-    for i, day_name in enumerate(week_days):
-        cols[i].markdown(f"**{day_name}**")
-
-    # 月初（1日）の曜日（日曜始まり: 0=日, 1=月, ..., 6=土）
-    first_date = datetime.date(selected_year, selected_month, 1)
-    first_sun_idx = (first_date.weekday() + 1) % 7
-
-    # 1週目の1日より前の空白マスを埋める
-    for empty_idx in range(first_sun_idx):
-        cols[empty_idx].write("")
-
-    col_cursor = first_sun_idx
-    today_jst = get_today_jst()
-    for day in range(1, num_days + 1):
-        date_obj = datetime.date(selected_year, selected_month, day)
-
-        is_today = date_obj == today_jst
-        is_selected = day == st.session_state.selected_day
-        is_deadline = date_obj == target_deadline
-
-        # 予定・結果の入力状況を確認
-        day_data = st.session_state.data_store.get(
-            (selected_year, selected_month, day), {}
-        )
-        has_goal = bool(day_data.get("goal"))
-        has_result = bool(day_data.get("result"))
-
-        if has_result:
-            status_mark = " ✅"
-        elif has_goal:
-            status_mark = " 📝"
-        else:
-            status_mark = ""
-
-        # ボタンラベルと種類の決定
-        if is_selected:
-            btn_label = f"👉 {day}日{status_mark}"
-            btn_type = "primary"
-        elif is_deadline:
-            btn_label = f"🎯 {day}日{status_mark}"
-            btn_type = "secondary"
-        elif is_today:
-            btn_label = f"⭐ {day}日{status_mark}"
-            btn_type = "secondary"
-        else:
-            btn_label = f"{day}日{status_mark}"
-            btn_type = "secondary"
-
-        if cols[col_cursor].button(
-            btn_label, key=f"goal_day_{day}", type=btn_type
-        ):
-            st.session_state.selected_day = day
-            st.session_state.goal_saved_msg = ""
-            st.session_state.last_loaded_date = (selected_year, selected_month, day)
-            update_form_values(selected_year, selected_month, day)
-            st.rerun()
-
-        col_cursor += 1
-        # 土曜（6）まで置いたら次の週の新しい7列を作る
-        if col_cursor == 7 and day < num_days:
-            cols = st.columns(7)
-            col_cursor = 0
-
-    st.caption("凡例：📝 予定あり ／ ✅ 結果入力済 ／ 🎯 目標期日 ／ ⭐ 今日")
-    st.divider()
-
-    target_day = st.session_state.selected_day
-    st.markdown(
-        f"### ✏️ {selected_year}年{selected_month}月{target_day}日の目標・予定"
+col_y, col_m = st.columns(2)
+with col_y:
+    selected_year = st.selectbox(
+        "年を選択", year_options, index=default_year_idx, key="goal_year"
+    )
+with col_m:
+    selected_month = st.selectbox(
+        "月を選択",
+        range(1, 13),
+        index=today_jst.month - 1,
+        key="goal_month",
     )
 
-    work_options = [
-        "日勤 🌞(D) 8:30～17:15",
-        "夜勤 🌟(N) 17:15～8:30",
-        "明け 💤(ー) 次回勤務まで休み",
-        "休み 🙌(B)",
-        "その他",
-    ]
+st.divider()
 
-    with st.form(key="goal_form"):
-        work_status = st.selectbox(
-            "今日の勤務予定", work_options, key="goal_work"
-        )
+cal = calendar.monthrange(selected_year, selected_month)
+num_days = cal[1]
 
-        st.markdown("#### 【当面目標に対しての予定】🎯")
-        plan_target = st.text_input("予定内容", key="plan_target")
-        expected_time = st.number_input(
-            "予定時間 (分)", min_value=0, step=15, key="expected_time"
-        )
+if st.session_state.selected_day > num_days:
+    st.session_state.selected_day = num_days
 
-        st.markdown("#### 【当面目標以外の予定】")
-        plan_other = st.text_input("予定内容", key="plan_other")
-        expected_time_other = st.number_input(
-            "予定時間 (分)", min_value=0, step=15, key="expected_time_other"
-        )
+cols = st.columns(7)
+week_days = ["日", "月", "火", "水", "木", "金", "土"]
+for i, day_name in enumerate(week_days):
+    cols[i].markdown(f"**{day_name}**")
 
-        st.markdown("#### 【運動・健康予定】🏃")
-        exercise_plan = st.text_input(
-            "運動の種類・目標（例: ランニング）", key="exercise_plan"
-        )
-        exercise_time = st.number_input(
-            "予定運動時間 (分)", min_value=0, step=5, key="goal_ex_time"
-        )
-        exercise_dist = st.number_input(
-            "予定距離 (km)", min_value=0.0, step=0.1, key="goal_ex_dist"
-        )
+first_date = datetime.date(selected_year, selected_month, 1)
+first_sun_idx = (first_date.weekday() + 1) % 7
 
-        st.markdown("#### 【飲酒の予定】🍺")
-        alcohol_goal = st.radio(
-            "お酒は飲む予定ですか？", ["飲まない", "飲む"], key="goal_alcohol"
-        )
+for empty_idx in range(first_sun_idx):
+    cols[empty_idx].write("")
 
-        submitted_goal = st.form_submit_button("💾 目標を保存する")
+col_cursor = first_sun_idx
+for day in range(1, num_days + 1):
+    date_obj = datetime.date(selected_year, selected_month, day)
 
-    if submitted_goal:
-        key_date = (selected_year, selected_month, target_day)
-        if key_date not in st.session_state.data_store:
-            st.session_state.data_store[key_date] = {}
-        st.session_state.data_store[key_date]["goal"] = {
-            "work": work_status,
-            "plan_target": plan_target,
-            "target_time": expected_time,
-            "plan_other": plan_other,
-            "other_time": expected_time_other,
-            "exercise_plan": exercise_plan,
-            "ex_time": exercise_time,
-            "ex_dist": exercise_dist,
-            "alcohol": alcohol_goal,
-        }
-        save_data_to_file()
-        st.session_state.goal_saved_msg = (
-            f"{selected_year}年{selected_month}月{target_day}日の目標を保存しました！"
-        )
+    is_today = date_obj == today_jst
+    is_selected = day == st.session_state.selected_day
+    is_deadline = date_obj == target_deadline
+
+    if has_day_record(selected_year, selected_month, day):
+        status_mark = " ✅"
+    elif has_legacy_goal_only(selected_year, selected_month, day):
+        status_mark = " 📝"
+    else:
+        status_mark = ""
+
+    if is_selected:
+        btn_label = f"👉 {day}日{status_mark}"
+        btn_type = "primary"
+    elif is_deadline:
+        btn_label = f"🎯 {day}日{status_mark}"
+        btn_type = "secondary"
+    elif is_today:
+        btn_label = f"⭐ {day}日{status_mark}"
+        btn_type = "secondary"
+    else:
+        btn_label = f"{day}日{status_mark}"
+        btn_type = "secondary"
+
+    if cols[col_cursor].button(btn_label, key=f"day_{day}", type=btn_type):
+        st.session_state.selected_day = day
+        st.session_state.saved_msg = ""
+        st.session_state.last_loaded_date = (selected_year, selected_month, day)
+        update_form_values(selected_year, selected_month, day)
         st.rerun()
 
-    if st.session_state.goal_saved_msg:
-        st.success(st.session_state.goal_saved_msg)
+    col_cursor += 1
+    if col_cursor == 7 and day < num_days:
+        cols = st.columns(7)
+        col_cursor = 0
+
+st.caption("凡例：✅ 記録済 ／ 📝 旧予定のみ ／ 🎯 目標期日 ／ ⭐ 今日")
+st.divider()
 
 
 # ==========================================
-# 2. 結果シート（実績・成果の確認）
+# その日にやったこと（単一フォーム）
 # ==========================================
-with tab_result:
-    st.subheader("📈 実績・成果の振り返り")
+target_day = st.session_state.selected_day
+st.markdown(f"### ✏️ {selected_year}年{selected_month}月{target_day}日にやったこと")
 
-    col_ry, col_rm = st.columns(2)
-    with col_ry:
-        res_year = st.selectbox(
-            "年を選択", range(2025, 2031), index=1, key="res_year"
-        )
-    with col_rm:
-        res_month = st.selectbox(
-            "月を選択",
-            range(1, 13),
-            index=get_today_jst().month - 1,
-            key="res_month",
-        )
-
-    st.divider()
-
-    res_day = st.selectbox(
-        "振り返る日を選択",
-        range(1, calendar.monthrange(res_year, res_month)[1] + 1),
-        key="res_day_select",
+with st.form(key="daily_log_form"):
+    st.markdown("#### 🎯 当面目標に向けてやったこと")
+    target_note = st.text_input("勉強・作業内容", key="target_note")
+    target_time = st.number_input(
+        "実施時間 (分)", min_value=0, step=5, key="target_time"
     )
 
-    saved_data = st.session_state.data_store.get(
-        (res_year, res_month, res_day), {}
-    )
-    g_goal = saved_data.get("goal", {})
-    r_result = saved_data.get("result", {})
-
-    p_target_time = g_goal.get("target_time", 0)
-    p_other_time = g_goal.get("other_time", 0)
-    p_ex_time = g_goal.get("ex_time", 0)
-    p_ex_dist = g_goal.get("ex_dist", 0.0)
-    p_alcohol = g_goal.get("alcohol", "飲まない")
-
-    st.markdown(f"### 📝 {res_year}年{res_month}月{res_day}日の結果入力")
-
-    res_work_options = [
-        "日勤 🌞(D) 8:30～17:15",
-        "夜勤 🌟(N) 17:15～8:30",
-        "明け 💤(ー) 次回勤務まで休み",
-        "休み 🙌(B)",
-        "その他",
-    ]
-
-    with st.form(key="result_form"):
-        actual_work = st.selectbox(
-            "実際の勤務", res_work_options, key="res_work"
-        )
-
-        st.markdown("#### 【当面目標の実績】🎯")
-        actual_target_time = st.number_input(
-            "実施した時間 (分)", min_value=0, step=15, key="act_t_time"
-        )
-        st.markdown(
-            f"<p style='color:red; font-size:14px;'>👉 目標の予定時間: {p_target_time} 分</p>",
-            unsafe_allow_html=True,
-        )
-
-        st.markdown("#### 【当面目標以外の実績】")
-        actual_other_time = st.number_input(
-            "その他の実施時間 (分)", min_value=0, step=15, key="act_o_time"
-        )
-        st.markdown(
-            f"<p style='color:red; font-size:14px;'>👉 目標の予定時間: {p_other_time} 分</p>",
-            unsafe_allow_html=True,
-        )
-
-        st.markdown("#### 【運動・健康の実績】🏃")
-        actual_exercise_time = st.number_input(
-            "運動時間 (分)", min_value=0, step=5, key="act_ex_time"
-        )
-        st.markdown(
-            f"<p style='color:red; font-size:14px;'>👉 目標の予定時間: {p_ex_time} 分</p>",
-            unsafe_allow_html=True,
-        )
-
-        actual_exercise_dist = st.number_input(
-            "距離 (km)", min_value=0.0, step=0.1, key="act_ex_dist"
-        )
-        st.markdown(
-            f"<p style='color:red; font-size:14px;'>👉 目標の予定距離: {p_ex_dist} km</p>",
-            unsafe_allow_html=True,
-        )
-
-        st.markdown("#### 【飲酒の実績】🍺")
-        alcohol = st.radio(
-            "お酒は飲みましたか？",
-            ["飲まなかった", "飲んだ"],
-            key="res_alcohol",
-        )
-        st.markdown(
-            f"<p style='color:red; font-size:14px;'>👉 お酒の予定: {p_alcohol}</p>",
-            unsafe_allow_html=True,
-        )
-
-        submitted_result = st.form_submit_button("💾 結果を保存する")
-
-    if submitted_result:
-        if (res_year, res_month, res_day) not in st.session_state.data_store:
-            st.session_state.data_store[(res_year, res_month, res_day)] = {}
-        st.session_state.data_store[(res_year, res_month, res_day)]["result"] = {
-            "work": actual_work,
-            "target_time": actual_target_time,
-            "other_time": actual_other_time,
-            "ex_time": actual_exercise_time,
-            "ex_dist": actual_exercise_dist,
-            "alcohol": alcohol,
-            "target_achieved": actual_target_time >= p_target_time,
-            "other_achieved": actual_other_time >= p_other_time,
-            "ex_time_achieved": actual_exercise_time >= p_ex_time,
-            "ex_dist_achieved": actual_exercise_dist >= p_ex_dist,
-        }
-        save_data_to_file()
-        st.session_state.result_saved_msg = (
-            f"{res_year}年{res_month}月{res_day}日の実績を保存し、サマリーを更新しました！"
-        )
-        st.rerun()
-
-    if st.session_state.result_saved_msg:
-        st.success(st.session_state.result_saved_msg)
-
-    # --- 月間集計サマリーの集計 ---
-    tot_target_mins = 0
-    tot_other_mins = 0
-    tot_ex_mins = 0
-    tot_ex_dist = 0.0
-    alcohol_days = 0
-
-    target_achieve_count = 0
-    other_achieve_count = 0
-    ex_time_achieve_count = 0
-    ex_dist_achieve_count = 0
-
-    for (y, m, d), val in st.session_state.data_store.items():
-        if y == res_year and m == res_month and "result" in val:
-            res = val["result"]
-            tot_target_mins += res.get("target_time", 0)
-            tot_other_mins += res.get("other_time", 0)
-            tot_ex_mins += res.get("ex_time", 0)
-            tot_ex_dist += res.get("ex_dist", 0.0)
-
-            if res.get("alcohol") == "飲んだ":
-                alcohol_days += 1
-
-            if res.get("target_achieved", False):
-                target_achieve_count += 1
-            if res.get("other_achieved", False):
-                other_achieve_count += 1
-            if res.get("ex_time_achieved", False):
-                ex_time_achieve_count += 1
-            if res.get("ex_dist_achieved", False):
-                ex_dist_achieve_count += 1
-
-    tot_target_hours = tot_target_mins / 60
-    tot_other_hours = tot_other_mins / 60
-    tot_ex_hours = tot_ex_mins / 60
-
-    st.divider()
-    st.markdown(f"### 🏆 {res_year}年{res_month}月度 月間集計サマリー")
-
-    col1, col2, col3, col4 = st.columns(4)
-    col1.metric(
-        "目標達成 時間",
-        f"{tot_target_hours:.1f} 時間",
-        f"達成: {target_achieve_count}回",
-    )
-    col2.metric(
-        "その他 時間",
-        f"{tot_other_hours:.1f} 時間",
-        f"達成: {other_achieve_count}回",
-    )
-    col3.metric(
-        "運動 合計時間",
-        f"{tot_ex_hours:.1f} 時間",
-        f"達成: {ex_time_achieve_count}回",
-    )
-    col4.metric(
-        "運動 合計距離",
-        f"{tot_ex_dist:.1f} km",
-        f"達成: {ex_dist_achieve_count}回",
+    st.markdown("#### 📌 その他のやったこと")
+    other_note = st.text_input("内容", key="other_note")
+    other_time = st.number_input(
+        "実施時間 (分)", min_value=0, step=5, key="other_time"
     )
 
-    st.metric("飲酒 合計日数", f"{alcohol_days} 日")
+    st.markdown("#### 📘 英語の勉強")
+    english_note = st.text_input("勉強内容", key="english_note")
+    english_time = st.number_input(
+        "勉強時間 (分)", min_value=0, step=5, key="english_time"
+    )
+
+    st.markdown("#### 🏃 運動")
+    c_run1, c_run2 = st.columns(2)
+    with c_run1:
+        run_min = st.number_input("ランニング (分)", min_value=0, step=5, key="run_min")
+    with c_run2:
+        run_km = st.number_input(
+            "ランニング (km)", min_value=0.0, step=0.1, key="run_km"
+        )
+
+    c_walk1, c_walk2 = st.columns(2)
+    with c_walk1:
+        walk_min = st.number_input("ウォーキング (分)", min_value=0, step=5, key="walk_min")
+    with c_walk2:
+        walk_km = st.number_input(
+            "ウォーキング (km)", min_value=0.0, step=0.1, key="walk_km"
+        )
+
+    c_rep1, c_rep2 = st.columns(2)
+    with c_rep1:
+        pushup_reps = st.number_input("腕立て伏せ (回)", min_value=0, step=1, key="pushup_reps")
+    with c_rep2:
+        situp_reps = st.number_input("腹筋 (回)", min_value=0, step=1, key="situp_reps")
+
+    c_rope1, c_rope2 = st.columns(2)
+    with c_rope1:
+        rope_min = st.number_input("縄飛び (分)", min_value=0, step=1, key="rope_min")
+    with c_rope2:
+        rope_sets = st.number_input("縄飛び (セット)", min_value=0, step=1, key="rope_sets")
+
+    c_core1, c_core2 = st.columns(2)
+    with c_core1:
+        ab_roller_reps = st.number_input(
+            "アブローラー (回)", min_value=0, step=1, key="ab_roller_reps"
+        )
+    with c_core2:
+        plank_min = st.number_input("プランク (分)", min_value=0, step=1, key="plank_min")
+
+    st.markdown("#### ⚖️ 体重管理 ＆ 🍺 飲酒")
+    c_w, c_alc = st.columns(2)
+    with c_w:
+        weight_kg = st.number_input("体重 (kg)", min_value=0.0, step=0.1, key="weight_kg")
+    with c_alc:
+        alcohol = st.radio("飲酒の有無", ["飲まなかった", "飲んだ"], key="alcohol")
+
+    submitted = st.form_submit_button("💾 保存する")
+
+if submitted:
+    key_date = (selected_year, selected_month, target_day)
+    existing = st.session_state.data_store.get(key_date, {})
+    log_payload = {
+        "target_note": target_note,
+        "target_time": int(target_time),
+        "other_note": other_note,
+        "other_time": int(other_time),
+        "english_note": english_note,
+        "english_time": int(english_time),
+        "run_min": int(run_min),
+        "run_km": float(run_km),
+        "walk_min": int(walk_min),
+        "walk_km": float(walk_km),
+        "pushup_reps": int(pushup_reps),
+        "situp_reps": int(situp_reps),
+        "rope_min": int(rope_min),
+        "rope_sets": int(rope_sets),
+        "ab_roller_reps": int(ab_roller_reps),
+        "plank_min": int(plank_min),
+        "weight_kg": float(weight_kg),
+        "alcohol": alcohol,
+    }
+    new_entry = {"log": log_payload}
+    if "goal" in existing:
+        new_entry["goal"] = existing["goal"]
+    st.session_state.data_store[key_date] = new_entry
+
+    save_data_to_file()
+    st.session_state.saved_msg = (
+        f"{selected_year}年{selected_month}月{target_day}日の記録を保存しました！"
+    )
+    st.rerun()
+
+if st.session_state.saved_msg:
+    st.success(st.session_state.saved_msg)
+
+
+# ==========================================
+# 月間集計サマリー（合計回数・時間・距離・飲酒日数）
+# ==========================================
+month_records = []
+for (y, m, d), _val in st.session_state.data_store.items():
+    if y == selected_year and m == selected_month and has_day_record(y, m, d):
+        month_records.append((datetime.date(y, m, d), get_day_record(y, m, d)))
+
+tot_target_min = sum(r.get("target_time", 0) for _, r in month_records)
+tot_other_min = sum(r.get("other_time", 0) for _, r in month_records)
+tot_english_min = sum(r.get("english_time", 0) for _, r in month_records)
+
+tot_run_min = sum(r.get("run_min", 0) for _, r in month_records)
+tot_run_km = sum(r.get("run_km", 0.0) for _, r in month_records)
+tot_run_count = sum(
+    1 for _, r in month_records if r.get("run_min", 0) > 0 or r.get("run_km", 0.0) > 0
+)
+
+tot_walk_min = sum(r.get("walk_min", 0) for _, r in month_records)
+tot_walk_km = sum(r.get("walk_km", 0.0) for _, r in month_records)
+tot_walk_count = sum(
+    1 for _, r in month_records if r.get("walk_min", 0) > 0 or r.get("walk_km", 0.0) > 0
+)
+
+tot_pushup_reps = sum(r.get("pushup_reps", 0) for _, r in month_records)
+tot_pushup_count = sum(1 for _, r in month_records if r.get("pushup_reps", 0) > 0)
+
+tot_situp_reps = sum(r.get("situp_reps", 0) for _, r in month_records)
+tot_situp_count = sum(1 for _, r in month_records if r.get("situp_reps", 0) > 0)
+
+tot_rope_min = sum(r.get("rope_min", 0) for _, r in month_records)
+tot_rope_sets = sum(r.get("rope_sets", 0) for _, r in month_records)
+tot_rope_count = sum(
+    1 for _, r in month_records if r.get("rope_min", 0) > 0 or r.get("rope_sets", 0) > 0
+)
+
+tot_ab_reps = sum(r.get("ab_roller_reps", 0) for _, r in month_records)
+tot_ab_count = sum(1 for _, r in month_records if r.get("ab_roller_reps", 0) > 0)
+
+tot_plank_min = sum(r.get("plank_min", 0) for _, r in month_records)
+tot_plank_count = sum(1 for _, r in month_records if r.get("plank_min", 0) > 0)
+
+alcohol_days = sum(1 for _, r in month_records if r.get("alcohol") == "飲んだ")
+
+weights_in_month = [
+    (d, r.get("weight_kg", 0.0))
+    for d, r in sorted(month_records, key=lambda x: x[0])
+    if r.get("weight_kg", 0.0) > 0
+]
+latest_weight_text = (
+    f"{weights_in_month[-1][1]:.1f} kg" if weights_in_month else "未記録"
+)
+
+st.divider()
+st.markdown(f"### 🏆 {selected_year}年{selected_month}月度 集計サマリー")
+
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("当面目標", f"{tot_target_min / 60:.1f} 時間", f"合計 {tot_target_min} 分")
+m2.metric("その他", f"{tot_other_min / 60:.1f} 時間", f"合計 {tot_other_min} 分")
+m3.metric("英語", f"{tot_english_min / 60:.1f} 時間", f"合計 {tot_english_min} 分")
+m4.metric("飲酒日数", f"{alcohol_days} 日", f"最新体重: {latest_weight_text}")
+
+st.markdown("#### 運動の合計回数・実績")
+e1, e2, e3, e4 = st.columns(4)
+e1.metric("ランニング", f"{tot_run_count} 回", f"{tot_run_km:.1f} km / {tot_run_min} 分")
+e2.metric("ウォーキング", f"{tot_walk_count} 回", f"{tot_walk_km:.1f} km / {tot_walk_min} 分")
+e3.metric("腕立て伏せ", f"{tot_pushup_count} 回", f"累計 {tot_pushup_reps} 回")
+e4.metric("腹筋", f"{tot_situp_count} 回", f"累計 {tot_situp_reps} 回")
+
+e5, e6, e7 = st.columns(3)
+e5.metric("縄飛び", f"{tot_rope_count} 回", f"{tot_rope_sets} セット / {tot_rope_min} 分")
+e6.metric("アブローラー", f"{tot_ab_count} 回", f"累計 {tot_ab_reps} 回")
+e7.metric("プランク", f"{tot_plank_count} 回", f"累計 {tot_plank_min} 分")
+
+
+# ==========================================
+# 週間 vs 月間 比較グラフ
+# ==========================================
+st.divider()
+st.markdown("### 📊 週間 vs 月間 比較グラフ")
+
+week_start = today_jst - datetime.timedelta(days=6)
+week_records = [
+    (d, get_day_record(d.year, d.month, d.day))
+    for (y, m, d), _val in st.session_state.data_store.items()
+    if has_day_record(y, m, d)
+    and week_start <= datetime.date(y, m, d) <= today_jst
+]
+
+def _sum_metrics(records):
+    return {
+        "目標(分)": sum(r.get("target_time", 0) for _, r in records),
+        "その他(分)": sum(r.get("other_time", 0) for _, r in records),
+        "英語(分)": sum(r.get("english_time", 0) for _, r in records),
+        "ラン(分)": sum(r.get("run_min", 0) for _, r in records),
+        "ウォーク(分)": sum(r.get("walk_min", 0) for _, r in records),
+        "プランク(分)": sum(r.get("plank_min", 0) for _, r in records),
+    }
+
+def _sum_counts(records):
+    return {
+        "ラン": sum(1 for _, r in records if r.get("run_min", 0) > 0 or r.get("run_km", 0.0) > 0),
+        "ウォーク": sum(1 for _, r in records if r.get("walk_min", 0) > 0 or r.get("walk_km", 0.0) > 0),
+        "腕立て": sum(1 for _, r in records if r.get("pushup_reps", 0) > 0),
+        "腹筋": sum(1 for _, r in records if r.get("situp_reps", 0) > 0),
+        "縄飛び": sum(1 for _, r in records if r.get("rope_min", 0) > 0 or r.get("rope_sets", 0) > 0),
+        "アブ": sum(1 for _, r in records if r.get("ab_roller_reps", 0) > 0),
+        "プランク": sum(1 for _, r in records if r.get("plank_min", 0) > 0),
+    }
+
+week_mins = _sum_metrics(week_records)
+month_mins = _sum_metrics(month_records)
+chart_mins = {
+    label: {"直近7日間(週間)": week_mins[label], f"{selected_month}月(月間)": month_mins[label]}
+    for label in week_mins
+}
+st.caption("活動時間（分）の比較")
+st.bar_chart(chart_mins)
+
+week_cnts = _sum_counts(week_records)
+month_cnts = _sum_counts(month_records)
+chart_cnts = {
+    label: {"直近7日間(週間)": week_cnts[label], f"{selected_month}月(月間)": month_cnts[label]}
+    for label in week_cnts
+}
+st.caption("運動の合計回数（日単位）の比較")
+st.bar_chart(chart_cnts)
+
+if weights_in_month:
+    st.caption(f"体重推移（{selected_year}年{selected_month}月）")
+    weight_chart_data = {
+        f"{d.month}/{d.day}": w for d, w in weights_in_month
+    }
+    st.line_chart(weight_chart_data)
