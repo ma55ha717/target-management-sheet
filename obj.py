@@ -695,9 +695,9 @@ st.altair_chart(
     use_container_width=True,
 )
 
-# 4. 体重推移グラフ（50kg〜80kg 固定）
+# 4. 体重推移グラフ（55kg〜75kg / 1kg刻みで細かく表示）
 if weights_in_month:
-    st.caption(f"体重推移（{selected_year}年{selected_month}月 / 50〜80kg表示）")
+    st.caption(f"体重推移（{selected_year}年{selected_month}月 / 55〜75kg表示）")
     weight_df = pd.DataFrame(
         [
             {"日付": f"{d.month}/{d.day}", "体重(kg)": w}
@@ -709,12 +709,13 @@ if weights_in_month:
         y=alt.Y(
             "体重(kg):Q",
             title="体重 (kg)",
-            scale=alt.Scale(domain=[50, 80], clamp=True),
+            scale=alt.Scale(domain=[55, 75], clamp=True),
+            axis=alt.Axis(values=list(range(55, 76, 1)), tickMinStep=1),
         ),
         tooltip=["日付:N", "体重(kg):Q"],
     )
     weight_chart = (
         base_w.mark_line(color="#2E8B57", strokeWidth=2.5)
         + base_w.mark_point(color="#2E8B57", size=60)
-    ).properties(height=300)
+    ).properties(height=360)
     st.altair_chart(weight_chart, use_container_width=True)
