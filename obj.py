@@ -3,6 +3,8 @@ import calendar
 import datetime
 import json
 import os
+import altair as alt
+import pandas as pd
 import requests
 import streamlit as st
 
@@ -161,11 +163,6 @@ def has_day_record(y, m, d):
     return bool(saved_data.get("log") or saved_data.get("result"))
 
 
-def has_legacy_goal_only(y, m, d):
-    saved_data = st.session_state.data_store.get((y, m, d), {})
-    return (not has_day_record(y, m, d)) and bool(saved_data.get("goal"))
-
-
 # --- セッションステートの初期化 ---
 today_jst = get_today_jst()
 
@@ -239,7 +236,7 @@ if "last_loaded_date" not in st.session_state:
     )
 
 
-# --- サイドバー：当面目標（そのまま維持）＆ バックアップ ---
+# --- サイドバー：当面目標 ＆ バックアップ ---
 with st.sidebar:
     st.header("📌 当面目標の設定")
     target_title = st.text_input("目標内容", key="target_title")
@@ -363,12 +360,7 @@ for day in range(1, num_days + 1):
     is_selected = day == st.session_state.selected_day
     is_deadline = date_obj == target_deadline
 
-    if has_day_record(selected_year, selected_month, day):
-        status_mark = " ✅"
-    elif has_legacy_goal_only(selected_year, selected_month, day):
-        status_mark = " 📝"
-    else:
-        status_mark = ""
+    status_mark = " ✅" if has_day_record(selected_year, selected_month, day) else ""
 
     if is_selected:
         btn_label = f"👉 {day}日{status_mark}"
@@ -395,7 +387,7 @@ for day in range(1, num_days + 1):
         cols = st.columns(7)
         col_cursor = 0
 
-st.caption("凡例：✅ 記録済 ／ 📝 旧予定のみ ／ 🎯 目標期日 ／ ⭐ 今日")
+st.caption("凡例：✅ 記録済 ／ 🎯 目標期日 ／ ⭐ 今日")
 st.divider()
 
 
@@ -501,7 +493,7 @@ if st.session_state.saved_msg:
 
 
 # ==========================================
-# 月間集計サマリー（合計回数・時間・距離・飲酒回数・最新体重）
+# 月間集計サマリー
 # ==========================================
 month_records = []
 for (y, m, d), _val in st.session_state.data_store.items():
@@ -543,7 +535,6 @@ tot_plank_count = sum(1 for _, r in month_records if r.get("plank_min", 0) > 0)
 
 alcohol_count = sum(1 for _, r in month_records if r.get("alcohol") == "飲んだ")
 
-# 全期間の中で最新の体重記録を取得
 all_weights = []
 for (y, m, d), _val in st.session_state.data_store.items():
     if has_day_record(y, m, d):
@@ -591,7 +582,7 @@ e7.metric("プランク", f"{tot_plank_count} 回", f"累計 {tot_plank_min} 分
 
 
 # ==========================================
-# 週間 vs 月間 比較グラフ
+# 週間 vs 月間 比較グラフ（Altairで見やすく表示）
 # ==========================================
 st.divider()
 st.markdown("### 📊 週間 vs 月間 比較グラフ")
@@ -604,51 +595,126 @@ week_records = [
     and week_start <= datetime.date(y, m, d) <= today_jst
 ]
 
-
-def _sum_metrics(records):
-    return {
-        "目標(分)": sum(r.get("target_time", 0) for _, r in records),
-        "英語(分)": sum(r.get("english_time", 0) for _, r in records),
-        "ラン(分)": sum(r.get("run_min", 0) for _, r in records),
-        "ウォーク(分)": sum(r.get("walk_min", 0) for _, r in records),
-        "プランク(分)": sum(r.get("plank_min", 0) for _, r in records),
-    }
+week_label = "直近7日間(週間)"
+month_label = f"{selected_month}月(月間)"
 
 
-def _sum_counts(records):
-    return {
-        "ラン": sum(1 for _, r in records if r.get("run_min", 0) > 0 or r.get("run_km", 0.0) > 0),
-        "ウォーク": sum(1 for _, r in records if r.get("walk_min", 0) > 0 or r.get("walk_km", 0.0) > 0),
-        "腕立て": sum(1 for _, r in records if r.get("pushup_reps", 0) > 0),
-        "腹筋": sum(1 for _, r in records if r.get("situp_reps", 0) > 0),
-        "縄飛び": sum(1 for _, r in records if r.get("rope_min", 0) > 0 or r.get("rope_sets", 0) > 0),
-        "アブ": sum(1 for _, r in records if r.get("ab_roller_reps", 0) > 0),
-        "プランク": sum(1 for _, r in records if r.get("plank_min", 0) > 0),
-        "飲酒": sum(1 for _, r in records if r.get("alcohol") == "飲んだ"),
-    }
+def _build_grouped_bar(df, x_title, y_title, height=300):
+    return (
+        alt.Chart(df)
+        .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+        .encode(
+            x=alt.X("項目:N", title=x_title, axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("値:Q", title=y_title),
+            color=alt.Color(
+                "期間:N",
+                scale=alt.Scale(
+                    domain=[week_label, month_label],
+                    range=["#4C78A8", "#F58518"],
+                ),
+                legend=alt.Legend(title="比較期間", orient="top"),
+            ),
+            xOffset="期間:N",
+            tooltip=["項目:N", "期間:N", "値:Q"],
+        )
+        .properties(height=height)
+    )
 
 
-week_mins = _sum_metrics(week_records)
-month_mins = _sum_metrics(month_records)
-chart_mins = {
-    label: {"直近7日間(週間)": week_mins[label], f"{selected_month}月(月間)": month_mins[label]}
-    for label in week_mins
-}
+# 1. 活動時間（分）の比較
+time_items = [
+    ("目標", "target_time"),
+    ("英語", "english_time"),
+    ("ラン", "run_min"),
+    ("ウォーク", "walk_min"),
+    ("プランク", "plank_min"),
+]
+time_rows = []
+for label, key in time_items:
+    w_val = sum(r.get(key, 0) for _, r in week_records)
+    m_val = sum(r.get(key, 0) for _, r in month_records)
+    time_rows.append({"項目": label, "期間": week_label, "値": w_val})
+    time_rows.append({"項目": label, "期間": month_label, "値": m_val})
+
 st.caption("活動時間（分）の比較")
-st.bar_chart(chart_mins)
+st.altair_chart(
+    _build_grouped_bar(pd.DataFrame(time_rows), "種別", "分"),
+    use_container_width=True,
+)
 
-week_cnts = _sum_counts(week_records)
-month_cnts = _sum_counts(month_records)
-chart_cnts = {
-    label: {"直近7日間(週間)": week_cnts[label], f"{selected_month}月(月間)": month_cnts[label]}
-    for label in week_cnts
-}
+# 2. 運動・飲酒の合計回数（日単位）の比較
+count_defs = [
+    ("ラン", lambda r: r.get("run_min", 0) > 0 or r.get("run_km", 0.0) > 0),
+    ("ウォーク", lambda r: r.get("walk_min", 0) > 0 or r.get("walk_km", 0.0) > 0),
+    ("腕立て", lambda r: r.get("pushup_reps", 0) > 0),
+    ("腹筋", lambda r: r.get("situp_reps", 0) > 0),
+    ("縄飛び", lambda r: r.get("rope_min", 0) > 0 or r.get("rope_sets", 0) > 0),
+    ("アブ", lambda r: r.get("ab_roller_reps", 0) > 0),
+    ("プランク", lambda r: r.get("plank_min", 0) > 0),
+    ("飲酒", lambda r: r.get("alcohol") == "飲んだ"),
+]
+count_rows = []
+for label, pred in count_defs:
+    w_val = sum(1 for _, r in week_records if pred(r))
+    m_val = sum(1 for _, r in month_records if pred(r))
+    count_rows.append({"項目": label, "期間": week_label, "値": w_val})
+    count_rows.append({"項目": label, "期間": month_label, "値": m_val})
+
 st.caption("運動・飲酒の合計回数（日単位）の比較")
-st.bar_chart(chart_cnts)
+st.altair_chart(
+    _build_grouped_bar(pd.DataFrame(count_rows), "項目", "回数"),
+    use_container_width=True,
+)
 
+# 3. 飲酒回数の比較（週間 vs 月間）
+alc_rows = [
+    {
+        "項目": "飲酒した日",
+        "期間": week_label,
+        "値": sum(1 for _, r in week_records if r.get("alcohol") == "飲んだ"),
+    },
+    {
+        "項目": "飲酒した日",
+        "期間": month_label,
+        "値": sum(1 for _, r in month_records if r.get("alcohol") == "飲んだ"),
+    },
+    {
+        "項目": "休肝日",
+        "期間": week_label,
+        "値": sum(1 for _, r in week_records if r.get("alcohol") == "飲まなかった"),
+    },
+    {
+        "項目": "休肝日",
+        "期間": month_label,
+        "値": sum(1 for _, r in month_records if r.get("alcohol") == "飲まなかった"),
+    },
+]
+st.caption("飲酒・休肝日の比較")
+st.altair_chart(
+    _build_grouped_bar(pd.DataFrame(alc_rows), "区分", "日数", height=240),
+    use_container_width=True,
+)
+
+# 4. 体重推移グラフ（50kg〜80kg 固定）
 if weights_in_month:
-    st.caption(f"体重推移（{selected_year}年{selected_month}月）")
-    weight_chart_data = {
-        f"{d.month}/{d.day}": w for d, w in weights_in_month
-    }
-    st.line_chart(weight_chart_data)
+    st.caption(f"体重推移（{selected_year}年{selected_month}月 / 50〜80kg表示）")
+    weight_df = pd.DataFrame(
+        [
+            {"日付": f"{d.month}/{d.day}", "体重(kg)": w}
+            for d, w in weights_in_month
+        ]
+    )
+    base_w = alt.Chart(weight_df).encode(
+        x=alt.X("日付:N", title="日付", sort=None),
+        y=alt.Y(
+            "体重(kg):Q",
+            title="体重 (kg)",
+            scale=alt.Scale(domain=[50, 80], clamp=True),
+        ),
+        tooltip=["日付:N", "体重(kg):Q"],
+    )
+    weight_chart = (
+        base_w.mark_line(color="#2E8B57", strokeWidth=2.5)
+        + base_w.mark_point(color="#2E8B57", size=60)
+    ).properties(height=300)
+    st.altair_chart(weight_chart, use_container_width=True)
