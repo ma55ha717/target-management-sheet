@@ -901,10 +901,10 @@
     },
     "2026-12-28": {
         "log": {
-            "target_note": "",
-            "target_time": 0,
-            "english_note": "",
-            "english_time": 0,
+            "target_note": "過去問",
+            "target_time": 40,
+            "english_note": "duolingo",
+            "english_time": 15,
             "run_min": 32,
             "run_km": 5.08,
             "walk_min": 0,
