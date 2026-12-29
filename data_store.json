@@ -919,6 +919,26 @@
             "alcohol": "飲まなかった"
         }
     },
+    "2026-12-29": {
+        "log": {
+            "target_note": "過去問",
+            "target_time": 0,
+            "english_note": "duolingo",
+            "english_time": 30,
+            "run_min": 49,
+            "run_km": 7.0,
+            "walk_min": 0,
+            "walk_km": 0.0,
+            "pushup_reps": 0,
+            "situp_reps": 0,
+            "rope_min": 0,
+            "rope_sets": 0,
+            "ab_roller_reps": 0,
+            "plank_min": 0,
+            "weight_kg": 0.0,
+            "alcohol": "飲まなかった"
+        }
+    },
     "meta": {
         "target_title": "情報セキリュティーマネージャーの取得",
         "target_deadline": "2027-03-31"
